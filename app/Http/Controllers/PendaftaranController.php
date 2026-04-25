@@ -50,6 +50,7 @@ class PendaftaranController extends Controller
             'tanggal_konsultasi' => $validated['tanggal_konsultasi'],
             'waktu_konsultasi' => $validated['waktu_konsultasi'],
             'status_step' => 'step1',
+            'user_id' => auth()->id(),
         ]);
 
         return redirect()->route('pendaftaran.step2', $pendaftaran->id)
@@ -91,13 +92,62 @@ class PendaftaranController extends Controller
         ]);
 
         $pendaftaran = Pendaftaran::findOrFail($id);
-        $pendaftaran->update([
-            'pembayaran' => $validated['pembayaran'],
-            'status_step' => 'step3',
-        ]);
 
-        return redirect()->route('pendaftaran.step4', $id)
-                        ->with('success', 'Pembayaran berhasil disimpan.');
+        $harga = 0;
+        if ($validated['pembayaran'] === 'Area Pabuaran') {
+            $harga = 50000;
+        } elseif ($validated['pembayaran'] === 'Diluar Pabuaran Batas 5km') {
+            $harga = 80000;
+        } elseif ($validated['pembayaran'] === 'Melebihi 5km') {
+            $harga = 100000;
+        }
+
+        if ($harga == 0) {
+            return back()->withErrors(['pembayaran' => 'Area tidak valid.']);
+        }
+
+        $order_id = 'HV-' . time() . '-' . $pendaftaran->id;
+
+        // Set Midtrans Configuration
+        \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
+        \Midtrans\Config::$isProduction = config('services.midtrans.is_production');
+        \Midtrans\Config::$isSanitized = true;
+        \Midtrans\Config::$is3ds = true;
+        
+        // Bypass SSL verification for local development (Laragon/XAMPP)
+        \Midtrans\Config::$curlOptions = [
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_HTTPHEADER => [],
+        ];
+
+        $params = [
+            'transaction_details' => [
+                'order_id' => $order_id,
+                'gross_amount' => $harga,
+            ],
+            'customer_details' => [
+                'first_name' => $pendaftaran->nama,
+                'phone' => $pendaftaran->no_telepon,
+            ],
+        ];
+
+        try {
+            $snapToken = \Midtrans\Snap::getSnapToken($params);
+            
+            $pendaftaran->update([
+                'pembayaran' => $validated['pembayaran'],
+                'total_harga' => $harga,
+                'order_id' => $order_id,
+                'snap_token' => $snapToken,
+                'status_step' => 'step3',
+            ]);
+
+            return redirect()->route('pendaftaran.step3', $id)->with('success', 'Silakan selesaikan pembayaran Anda.');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Midtrans Error: ' . $e->getMessage());
+            return back()->withErrors(['pembayaran' => 'Gagal membuat token pembayaran.']);
+        }
     }
 
     // Tampilkan form step 4
@@ -157,5 +207,11 @@ class PendaftaranController extends Controller
     {
         $pendaftaran = Pendaftaran::findOrFail($id);
         return view('pendaftaran.show', compact('pendaftaran'));
+    }
+
+    public function history()
+    {
+        $pendaftarans = Pendaftaran::where('user_id', auth()->id())->latest()->paginate(10);
+        return view('pendaftaran.history', compact('pendaftarans'));
     }
 }

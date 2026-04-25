@@ -301,65 +301,81 @@
         <div class="price-list">
           <div class="price-row">
             <span class="label">Area Pabuaran</span>
-            <span class="amount">Rp 50</span>
+            <span class="amount">Rp 50.000</span>
           </div>
           <div class="price-row">
             <span class="label">Diluar Pabuaran</span>
           </div>
           <div class="price-row indent">
-            <span class="label">+ 5km</span>
-            <span class="amount">Rp 80</span>
+            <span class="label">Batas 5km</span>
+            <span class="amount">Rp 80.000</span>
           </div>
           <div class="price-row indent">
-            <span class="label">+10km</span>
-            <span class="amount">Rp 100</span>
+            <span class="label">Melebihi 5km</span>
+            <span class="amount">Rp 100.000</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- PAYMENT METHODS -->
-    <div class="methods">
-      <!-- BNI -->
-      <div class="method-pill">
-        <div class="bni-logo">
-          <svg class="bni-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="40" height="40" rx="8" fill="#f47920"/>
-            <path d="M8 28V12l10 10V12h4v16l-10-10v10H8z" fill="white"/>
-            <path d="M24 12h8v4h-4v2h4v4h-4v2h4v4h-8V12z" fill="white"/>
-          </svg>
-          <span class="bni-text">BNI</span>
-        </div>
-      </div>
 
-      <!-- QRIS -->
-      <div class="method-pill">
-        <div class="qris-logo">
-          <div class="qris-box">
-            <span></span><span></span>
-            <span></span><span></span>
+
+    @if(!$pendaftaran->snap_token)
+      <form class="form" action="{{ route('pendaftaran.step3.store', $pendaftaran->id) }}" method="POST">
+          @csrf
+          
+          <div class="form-group" style="margin-bottom: 20px;">
+              <label>Pilih Area Kunjungan</label>
+              <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+                  <label>
+                      <input type="radio" name="pembayaran" value="Area Pabuaran" required> Area Pabuaran (Rp 50.000)
+                  </label>
+                  <label>
+                      <input type="radio" name="pembayaran" value="Diluar Pabuaran Batas 5km" required> Diluar Pabuaran Batas 5km (Rp 80.000)
+                  </label>
+                  <label>
+                      <input type="radio" name="pembayaran" value="Melebihi 5km" required> Melebihi 5km (Rp 100.000)
+                  </label>
+              </div>
+              @error('pembayaran')
+                  <div class="error-message" style="color: red; margin-top: 10px;">{{ $message }}</div>
+              @enderror
           </div>
-          <span class="qris-text">QRIS</span>
-        </div>
+
+
+          <!-- CTA BUTTON -->
+          <button type="submit" class="btn-proses">Generate Pembayaran</button>
+          <a href="{{ url('pendaftarann/step2') }}" class="btn-proses" style="background: #ccc; color: #333; text-decoration: none; display: block; text-align: center; margin-top: 10px;">KEMBALI</a>
+      </form>
+    @else
+      <div style="text-align: center; margin-top: 20px;">
+          <h3 style="color: var(--text-dark); margin-bottom: 10px;">Total Pembayaran: Rp {{ number_format($pendaftaran->total_harga, 0, ',', '.') }}</h3>
+          <p style="margin-bottom: 20px;">Silakan klik tombol di bawah ini untuk menyelesaikan pembayaran menggunakan Midtrans.</p>
+          <button id="pay-button" class="btn-proses">Bayar Sekarang</button>
       </div>
-    </div>
-
-    <form class="form" action="{{ route('pendaftaran.step3.store', $pendaftaran->id) }}" method="POST">
-        @csrf
-        
-        <div class="form-group">
-            <label>Nama pembayaran</label>
-            <input class="placeholder" type="text" name="pembayaran" value="{{ old('pembayaran') }}" placeholder="nama pembayaran wajib diisi">
-            @error('pembayaran')
-                <div class="error-message">{{ $message }}</div>
-            @enderror
-        </div>
-
-    <!-- CTA BUTTON -->
-    <button type="submit" class="btn-next">Proses</button>
-    <button type="btn-proses" class="btn-back">
-      <a href="{{ url('pendaftarann/step2') }}">KEMBALI</a>
-    </button>
+      
+      <!-- Midtrans Snap JS -->
+      <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('services.midtrans.client_key') }}"></script>
+      <script type="text/javascript">
+          document.getElementById('pay-button').onclick = function(){
+              // SnapToken acquired from previous step
+              snap.pay('{{ $pendaftaran->snap_token }}', {
+                  onSuccess: function(result){
+                      window.location.href = "{{ route('pendaftaran.sukses', $pendaftaran->id) }}";
+                  },
+                  onPending: function(result){
+                      window.location.href = "{{ route('pendaftaran.sukses', $pendaftaran->id) }}";
+                  },
+                  onError: function(result){
+                      alert("Pembayaran gagal!"); console.log(result);
+                  },
+                  onClose: function(){
+                      alert('Anda menutup popup tanpa menyelesaikan pembayaran');
+                  }
+              });
+          };
+      </script>
+    @endif
   </div>
 </body>
 </html>

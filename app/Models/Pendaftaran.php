@@ -28,6 +28,10 @@ class Pendaftaran extends Model
         'status_pendaftaran',
         'dokter'
         ,'pembayaran'
+        ,'snap_token'
+        ,'order_id'
+        ,'total_harga'
+        ,'user_id'
     ];
 
     protected $casts = [
@@ -50,5 +54,10 @@ class Pendaftaran extends Model
     public function scopePending($query)
     {
         return $query->where('status_pendaftaran', 'pending');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 }

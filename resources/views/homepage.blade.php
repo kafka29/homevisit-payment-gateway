@@ -13,6 +13,9 @@
         <div class="logo" href="#">MUTIARA MEDIKA</div>
         <div class="nav-links">
             <a href="#">Tentang</a>
+            @auth
+            <a href="{{ route('pendaftaran.history') }}">Riwayat Pembayaran</a>
+            @endauth
             <a href="#">Layanan</a>
             @if (!Auth::check()) 
             <a href="{{ route('login') }}">Log In</a>
